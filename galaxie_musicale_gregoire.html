@@ -1,0 +1,135 @@
+
+<style>
+  .wrap{background:#06080f;border-radius:16px;overflow:hidden;position:relative;width:100%;aspect-ratio:1/1;max-height:620px}
+  canvas{display:block;width:100%;height:100%}
+  .legend{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .leg{display:flex;align-items:center;gap:6px;padding:5px 14px;border-radius:20px;background:rgba(255,255,255,0.07);font-size:11px;color:#fff;font-family:sans-serif;letter-spacing:.5px}
+  .dot-leg{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .title-wrap{position:absolute;top:22px;left:0;right:0;text-align:center;font-family:sans-serif;pointer-events:none}
+  .cand{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,0.35);margin-bottom:4px}
+  .ttl{font-size:20px;font-weight:700;color:#fff}
+</style>
+
+<div class="wrap">
+  <canvas id="c"></canvas>
+  <div class="title-wrap">
+    <div class="cand">Emmanuel Grégoire</div>
+    <div class="ttl">Identité sonore</div>
+  </div>
+  <div class="legend">
+    <div class="leg"><div class="dot-leg" style="background:#4fc3f7"></div>Rap / Urbain</div>
+    <div class="leg"><div class="dot-leg" style="background:#f06292"></div>Indie / Rock</div>
+    <div class="leg"><div class="dot-leg" style="background:#aed581"></div>Pop</div>
+    <div class="leg"><div class="dot-leg" style="background:#ce93d8"></div>Classique</div>
+    <div class="leg"><div class="dot-leg" style="background:#ffcc80"></div>Variété fr.</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+const genres = [
+  {color:[79,195,247],  weight:0.30, arm:0},
+  {color:[240,98,146],  weight:0.30, arm:1},
+  {color:[174,213,129], weight:0.20, arm:2},
+  {color:[206,147,216], weight:0.15, arm:3},
+  {color:[255,204,128], weight:0.05, arm:4},
+];
+
+const ARMS = 5;
+const TOTAL = 5000;
+let W, H, cx, cy, maxR;
+let particles = [];
+let t = 0;
+
+function resize(){
+  const rect = canvas.parentElement.getBoundingClientRect();
+  W = canvas.width  = rect.width  * devicePixelRatio;
+  H = canvas.height = rect.height * devicePixelRatio;
+  cx = W/2; cy = H/2;
+  maxR = Math.min(W,H) * 0.44;
+}
+resize();
+window.addEventListener('resize', ()=>{ resize(); build(); });
+
+function build(){
+  particles = [];
+  genres.forEach((g, gi)=>{
+    const n = Math.round(TOTAL * g.weight);
+    const armAngle = (gi / ARMS) * Math.PI * 2;
+    const [r,gr,b] = g.color;
+
+    for(let i=0;i<n;i++){
+      const isFill = Math.random() < 0.25;
+
+      let radius, angle, spread;
+      if(isFill){
+        radius = Math.random() * maxR * 0.95;
+        angle  = Math.random() * Math.PI * 2;
+        spread = 0;
+      } else {
+        radius = 18 + Math.pow(Math.random(), 0.7) * maxR * 0.92;
+        const windAngle = radius / maxR * Math.PI * 3.5;
+        angle  = armAngle + windAngle + (Math.random()-0.5)*0.55;
+        spread = 0;
+      }
+
+      const brightness = 0.4 + Math.random()*0.6;
+      particles.push({
+        baseR: radius,
+        baseA: angle,
+        r, g:gr, b,
+        size: isFill
+          ? 0.4 + Math.random()*0.7
+          : 0.8 + Math.random()*1.8,
+        alpha: isFill
+          ? 0.08 + Math.random()*0.18
+          : (0.35 + Math.random()*0.65) * brightness,
+        speed: 0.012 / (0.3 + radius/maxR),
+        phase: Math.random()*Math.PI*2,
+        twinkle: Math.random()*0.4,
+        twinkleSpeed: 0.5 + Math.random()*2,
+        isFill,
+      });
+    }
+  });
+}
+build();
+
+let globalRot = 0;
+
+function frame(){
+  requestAnimationFrame(frame);
+  t += 0.008;
+  globalRot += 0.0018;
+
+  ctx.fillStyle = 'rgba(6,8,15,0.18)';
+  ctx.fillRect(0,0,W,H);
+
+  particles.forEach(p=>{
+    const angle = p.baseA + globalRot * (p.isFill ? 0.3 : (0.6 + 0.4*(1 - p.baseR/maxR)));
+    const px = cx + Math.cos(angle) * p.baseR;
+    const py = cy + Math.sin(angle) * p.baseR;
+
+    const twinkle = 1 + p.twinkle * Math.sin(t * p.twinkleSpeed + p.phase);
+    const a = Math.max(0.02, Math.min(1, p.alpha * twinkle));
+    const sz = Math.max(0.3, p.size * twinkle);
+
+    ctx.beginPath();
+    ctx.arc(px, py, sz, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(${p.r},${p.g},${p.b},${a})`;
+    ctx.fill();
+  });
+
+  const coreGrad = ctx.createRadialGradient(cx,cy,0,cx,cy,maxR*0.08);
+  coreGrad.addColorStop(0,'rgba(255,240,200,0.9)');
+  coreGrad.addColorStop(0.4,'rgba(255,200,120,0.4)');
+  coreGrad.addColorStop(1,'rgba(255,180,80,0)');
+  ctx.beginPath();
+  ctx.arc(cx,cy,maxR*0.08,0,Math.PI*2);
+  ctx.fillStyle=coreGrad;
+  ctx.fill();
+}
+frame();
+</script>
